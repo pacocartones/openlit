@@ -328,4 +328,56 @@ describe('Together AI Cross-Language Trace Comparison', () => {
       });
     });
   });
+
+  describe('Responses without usage', () => {
+    // together-ai types ChatCompletion.usage as optional and nullable.
+    const responseWithUsage = (usage: any) => ({
+      id: 'together-no-usage',
+      model: 'meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo',
+      choices: [
+        {
+          index: 0,
+          finish_reason: 'stop',
+          message: { role: 'assistant', content: 'Hello' },
+        },
+      ],
+      ...(usage === undefined ? {} : { usage }),
+    });
+    const args = [
+      {
+        model: 'meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo',
+        messages: [{ role: 'user', content: 'Hi' }],
+      },
+    ];
+
+    it('returns the response when usage is null', async () => {
+      const response = responseWithUsage(null);
+
+      await expect(
+        TogetherWrapper._chatCompletion({
+          args,
+          genAIEndpoint: 'together.chat.completions',
+          response,
+          span,
+        })
+      ).resolves.toBe(response);
+      expect(span.setAttribute).toHaveBeenCalledWith(SemanticConvention.GEN_AI_USAGE_INPUT_TOKENS, 0);
+      expect(span.setAttribute).toHaveBeenCalledWith(SemanticConvention.GEN_AI_USAGE_OUTPUT_TOKENS, 0);
+    });
+
+    it('returns the response when usage is missing', async () => {
+      const response = responseWithUsage(undefined);
+
+      await expect(
+        TogetherWrapper._chatCompletion({
+          args,
+          genAIEndpoint: 'together.chat.completions',
+          response,
+          span,
+        })
+      ).resolves.toBe(response);
+      expect(span.setAttribute).toHaveBeenCalledWith(SemanticConvention.GEN_AI_USAGE_INPUT_TOKENS, 0);
+      expect(span.setAttribute).toHaveBeenCalledWith(SemanticConvention.GEN_AI_USAGE_OUTPUT_TOKENS, 0);
+    });
+  });
 });
