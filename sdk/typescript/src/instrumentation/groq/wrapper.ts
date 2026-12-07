@@ -359,15 +359,21 @@ class GroqWrapper extends BaseWrapper {
       Number(result.usage?.prompt_tokens_details?.cache_write_tokens) ||
       0;
 
-    const cost = OpenLitHelper.getChatModelCost(
-      requestModel,
-      pricingInfo,
-      result.usage.prompt_tokens,
-      result.usage.completion_tokens,
-      cacheReadTokens,
-      cacheCreationTokens,
-      true
-    );
+    // A response without usage must not fail the call: leave the usage and cost attributes unset.
+    const inputTokens = result.usage?.prompt_tokens;
+    const outputTokens = result.usage?.completion_tokens;
+    const hasTokens = inputTokens != null || outputTokens != null;
+    const cost = hasTokens
+      ? OpenLitHelper.getChatModelCost(
+          requestModel,
+          pricingInfo,
+          inputTokens ?? 0,
+          outputTokens ?? 0,
+          cacheReadTokens,
+          cacheCreationTokens,
+          true
+        )
+      : undefined;
 
     GroqWrapper.setBaseSpanAttributes(span, {
       genAIEndpoint,
@@ -385,10 +391,12 @@ class GroqWrapper extends BaseWrapper {
       span.setAttribute(SemanticConvention.GEN_AI_RESPONSE_SYSTEM_FINGERPRINT, result.system_fingerprint);
     }
 
-    const inputTokens = result.usage.prompt_tokens;
-    const outputTokens = result.usage.completion_tokens;
-    span.setAttribute(SemanticConvention.GEN_AI_USAGE_INPUT_TOKENS, inputTokens);
-    span.setAttribute(SemanticConvention.GEN_AI_USAGE_OUTPUT_TOKENS, outputTokens);
+    if (inputTokens != null) {
+      span.setAttribute(SemanticConvention.GEN_AI_USAGE_INPUT_TOKENS, inputTokens);
+    }
+    if (outputTokens != null) {
+      span.setAttribute(SemanticConvention.GEN_AI_USAGE_OUTPUT_TOKENS, outputTokens);
+    }
 
     if (cacheReadTokens) {
       span.setAttribute(SemanticConvention.GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS, cacheReadTokens);
@@ -502,10 +510,10 @@ class GroqWrapper extends BaseWrapper {
         [SemanticConvention.GEN_AI_RESPONSE_ID]: result.id,
         [SemanticConvention.GEN_AI_RESPONSE_FINISH_REASON]: [result.choices[0].finish_reason],
         [SemanticConvention.GEN_AI_OUTPUT_TYPE]: outputType,
-        [SemanticConvention.GEN_AI_USAGE_INPUT_TOKENS]: inputTokens,
-        [SemanticConvention.GEN_AI_USAGE_OUTPUT_TOKENS]: outputTokens,
         ...versionExtras,
       };
+      if (inputTokens != null) eventAttrs[SemanticConvention.GEN_AI_USAGE_INPUT_TOKENS] = inputTokens;
+      if (outputTokens != null) eventAttrs[SemanticConvention.GEN_AI_USAGE_OUTPUT_TOKENS] = outputTokens;
       if (captureContent) {
         if (inputMessagesJson) eventAttrs[SemanticConvention.GEN_AI_INPUT_MESSAGES] = inputMessagesJson;
         if (systemInstructionsJson) eventAttrs[SemanticConvention.GEN_AI_SYSTEM_INSTRUCTIONS] = systemInstructionsJson;
