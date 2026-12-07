@@ -414,8 +414,9 @@ export default class VllmWrapper extends BaseWrapper {
     if (args[0]?.top_k != null) {
       span.setAttribute(SemanticConvention.GEN_AI_REQUEST_TOP_K, args[0].top_k);
     }
-    if (args[0]?.max_tokens != null) {
-      span.setAttribute(SemanticConvention.GEN_AI_REQUEST_MAX_TOKENS, args[0].max_tokens);
+    const maxTokens = args[0]?.max_tokens ?? args[0]?.max_completion_tokens;
+    if (maxTokens != null) {
+      span.setAttribute(SemanticConvention.GEN_AI_REQUEST_MAX_TOKENS, maxTokens);
     }
     if (args[0]?.frequency_penalty != null) {
       span.setAttribute(SemanticConvention.GEN_AI_REQUEST_FREQUENCY_PENALTY, args[0].frequency_penalty);
@@ -499,7 +500,7 @@ export default class VllmWrapper extends BaseWrapper {
       primaryModel: responseModel || requestModel,
       temperature: args[0]?.temperature ?? null,
       top_p: args[0]?.top_p ?? null,
-      max_tokens: args[0]?.max_tokens ?? null,
+      max_tokens: maxTokens ?? null,
     });
 
     let inputMessagesJson: string | undefined;
