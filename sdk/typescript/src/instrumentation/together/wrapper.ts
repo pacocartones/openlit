@@ -367,13 +367,12 @@ class TogetherWrapper extends BaseWrapper {
     const responseModel = result.model || requestModel;
 
     const pricingInfo = OpenlitConfig.pricingInfo || {};
+    // together-ai types usage as optional and nullable: a response without it must not fail the call.
+    const usage = result.usage || {};
+    const inputTokens = usage.prompt_tokens || 0;
+    const outputTokens = usage.completion_tokens || 0;
 
-    const cost = OpenLitHelper.getChatModelCost(
-      requestModel,
-      pricingInfo,
-      result.usage.prompt_tokens,
-      result.usage.completion_tokens
-    );
+    const cost = OpenLitHelper.getChatModelCost(requestModel, pricingInfo, inputTokens, outputTokens);
 
     TogetherWrapper.setBaseSpanAttributes(span, {
       genAIEndpoint,
@@ -387,8 +386,6 @@ class TogetherWrapper extends BaseWrapper {
 
     span.setAttribute(SemanticConvention.GEN_AI_RESPONSE_MODEL, responseModel);
 
-    const inputTokens = result.usage.prompt_tokens;
-    const outputTokens = result.usage.completion_tokens;
     span.setAttribute(SemanticConvention.GEN_AI_USAGE_INPUT_TOKENS, inputTokens);
     span.setAttribute(SemanticConvention.GEN_AI_USAGE_OUTPUT_TOKENS, outputTokens);
 
