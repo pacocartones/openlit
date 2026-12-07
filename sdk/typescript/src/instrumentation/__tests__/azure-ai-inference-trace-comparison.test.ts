@@ -2,6 +2,7 @@
  * Cross-Language Trace Comparison Tests for Azure AI Inference Integration
  */
 
+import { EventEmitter } from 'events';
 import { Span, trace } from '@opentelemetry/api';
 import AzureAIInferenceWrapper from '../azure-ai-inference/wrapper';
 import OpenlitConfig from '../../config';
@@ -91,6 +92,35 @@ describe('Azure AI Inference Cross-Language Trace Comparison', () => {
         SemanticConvention.GEN_AI_USAGE_REASONING_TOKENS,
         expect.anything()
       );
+    });
+  });
+
+  describe('streamed body decoding', () => {
+    it('keeps a multi-byte character whole when a chunk boundary splits it', () => {
+      const setter = jest.spyOn(AzureAIInferenceWrapper, '_chatCompletionCommonSetter');
+      try {
+        const body = new EventEmitter();
+        AzureAIInferenceWrapper._wrapSseStream(
+          body,
+          { model: 'gpt-4o', messages: [{ role: 'user', content: 'Hi' }] },
+          'azure.ai.inference.chat.completions',
+          span,
+          'test.services.ai.azure.com',
+          443
+        );
+
+        const bytes = Buffer.from('data: {"choices":[{"delta":{"content":"你好"}}]}\n\n');
+        // Cut inside the three UTF-8 bytes of the first character.
+        const cut = bytes.indexOf(Buffer.from('你')) + 1;
+        body.emit('data', bytes.subarray(0, cut));
+        body.emit('data', bytes.subarray(cut));
+        body.emit('end');
+
+        expect(setter).toHaveBeenCalledTimes(1);
+        expect(setter.mock.calls[0][0].result.choices[0].message.content).toBe('你好');
+      } finally {
+        setter.mockRestore();
+      }
     });
   });
 });
