@@ -1,0 +1,79 @@
+# Fork-only proof workflow: runs named jest tests of the TypeScript SDK several times on one commit.
+name: Proof (repeated tests)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit SHA to test
+        required: true
+        type: string
+      tests:
+        description: Jest test path patterns, space-separated, relative to sdk/typescript
+        required: true
+        type: string
+      runs:
+        description: How many times to run the tests
+        required: false
+        default: "10"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-lint:
+    name: actionlint and zizmor
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: actionlint
+        run: |
+          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
+          ./actionlint -color .github/workflows/proof-repeat.yml
+
+      - name: zizmor
+        run: pipx run zizmor --offline .github/workflows/proof-repeat.yml
+
+  test:
+    name: Jest repeated / Node 20
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk/typescript
+    steps:
+      - name: Checkout the commit under test
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v6
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run the named tests
+        env:
+          TESTS: ${{ inputs.tests }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          read -ra tests <<< "$TESTS"
+          failed=0
+          for i in $(seq 1 "$RUNS"); do
+            if npx jest --ci "${tests[@]}"; then
+              echo "run $i: pass"
+            else
+              echo "run $i: FAIL"
+              failed=$((failed + 1))
+            fi
+          done
+          echo "failed $failed/$RUNS"
+          test "$failed" -eq 0
