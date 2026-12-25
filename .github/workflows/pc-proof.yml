@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit ts fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/caza-191-xg1c-proof-ts"]
+permissions:
+  contents: read
+env:
+  KIT: ts
+  BASE: "cc0375e64481e70938c718b6e311b57c2bbababc"
+  RED: "49960c2b4014bff3f246618ef2dfc824693b1699"
+  GREEN: "2bb8e92deb80126bdbafbd763779c4dafb3d8294"
+  REVERT: "47610f8765f24fc87ff4e3d40a50eb774f2ebde3"
+  MUTATION: ""
+  SETUP: "cd sdk/typescript && npm ci && npm ci --prefix tests && npm run build"
+  RUNNER: "cd sdk/typescript && node --test --test-name-pattern='its own key'"
+  TEST: "tests/libraries/openai-shaped.test.mjs"
+  REASON: "gen_ai\\.usage\\.input_tokens"
+  REPEAT: "10"
+  SUITE: "cd sdk/typescript && npm run lint && npm test"
+  CASES: "cases.sh"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "2bb8e92deb80126bdbafbd763779c4dafb3d8294", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-node@v6
+        with: {node-version: "24"}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
