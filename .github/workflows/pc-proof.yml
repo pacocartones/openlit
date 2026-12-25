@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit py fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/caza-191-xg1c-proof-py"]
+permissions:
+  contents: read
+env:
+  KIT: py
+  BASE: "cc0375e64481e70938c718b6e311b57c2bbababc"
+  RED: "49960c2b4014bff3f246618ef2dfc824693b1699"
+  GREEN: "2bb8e92deb80126bdbafbd763779c4dafb3d8294"
+  REVERT: "47610f8765f24fc87ff4e3d40a50eb774f2ebde3"
+  MUTATION: ""
+  SETUP: "cd sdk/python && python -m pip install -q uv && uv pip install -q --system --reinstall-package openlit -r tests/requirements.txt"
+  RUNNER: "cd sdk/python && python -m pytest"
+  TEST: "tests/instrumentation/test_groq.py -k its_own_key"
+  REASON: "assert \\d+ == 1000"
+  REPEAT: "10"
+  SUITE: "cd sdk/python && pytest && (git ls-files -z \"*.py\" | xargs -0 -r pylint)"
+  CASES: "cases.sh"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "2bb8e92deb80126bdbafbd763779c4dafb3d8294", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.12"}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
