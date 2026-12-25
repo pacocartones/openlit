@@ -338,9 +338,7 @@ class ChatStream:
         self._id = self._id or get(chunk, "id")
         self._model = self._model or get(chunk, "model")
         self._tier = self._tier or get(chunk, "service_tier")
-        # Groq's streams have it under a key of their own.
-        own = get(chunk, "x_groq", "usage")
-        self._usage = get(chunk, "usage") or self._usage or own
+        self._usage = get(chunk, "usage") or self._usage
         for choice in get(chunk, "choices") or ():
             state = self._choices.setdefault(
                 get(choice, "index") or 0,
