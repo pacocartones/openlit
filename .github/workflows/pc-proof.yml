@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit go fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/cierre1-XG1-proof-go"]
+permissions:
+  contents: read
+env:
+  KIT: go
+  BASE: "eb6bd93a5c16f4186229571439a84706a828e0b7"
+  RED: "a5276ef728b47d86b04c15a85239d2568e088706"
+  GREEN: "891128caceb474987efe6397ca7d8167b3f1115c"
+  REVERT: "e1b7388aeb17e987bfe861d0e09b7e4cf0a88efd"
+  MUTATION: "d02931c47934d2482af17e893f4c57af633634c4"
+  SETUP: "cd sdk/go && go mod download"
+  RUNNER: "go test -C sdk/go -v -count=1"
+  TEST: "./internal/wire -run 'TestProviders/Groq'"
+  REASON: "want 100"
+  REPEAT: "10"
+  SUITE: "cd sdk/go && test -z \"$(gofmt -l .)\" && go build ./... && go vet ./... && go test -race ./... && cd tests && go vet ./... && go test -race ./..."
+  CASES: "cases.sh"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "891128caceb474987efe6397ca7d8167b3f1115c", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-go@v7
+        with: {go-version: "1.26", go-version-file: src/go.mod, cache-dependency-path: src/go.sum}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
